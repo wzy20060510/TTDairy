@@ -11,6 +11,18 @@ applyTheme(getTheme())
 registerSW({ immediate: true })
 startSync()
 
+// 不允许双指缩放：iOS 会忽略 viewport 里的 user-scalable=no，只能在手势上拦
+const stop = (e: Event) => e.preventDefault()
+document.addEventListener('gesturestart', stop)
+document.addEventListener('gesturechange', stop)
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) e.preventDefault()
+  },
+  { passive: false },
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

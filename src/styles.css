@@ -1610,8 +1610,8 @@ html {
   /* 横屏时 iOS 不要自动放大文字 */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* 去掉双击放大，双指缩放仍然保留 */
-  touch-action: manipulation;
+  /* 只允许上下左右滑动：去掉双击放大和双指缩放 */
+  touch-action: pan-x pan-y;
 }
 html,
 body {
