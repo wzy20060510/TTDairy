@@ -3,7 +3,8 @@
   "appName": "TTDairy",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#ffffff"
+    "backgroundColor": "#ffffff",
+    "adjustMarginsForEdgeToEdge": "auto"
   },
   "plugins": {
     "LocalNotifications": {

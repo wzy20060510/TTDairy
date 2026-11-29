@@ -46,6 +46,13 @@ Supabase 自带的邮件服务只发给项目成员的邮箱、而且每小时�
 
 同步规则：本地先写，`dirty=1` 的记录在联网时上传；按服务器写入时间增量拉取；同一条记录以 `updated_at` 更大的为准（服务器触发器会拒绝旧版本覆盖新版本）。第一次登录时如果本机已有数据，会问合并还是丢弃；退出登录会清空本机数据。
 
-## 下一步
+## 安卓 / 鸿蒙安装包
 
-- 用 Capacitor 打包鸿蒙用的 APK（本地通知提醒）
+```powershell
+npm run apk      # 输出 release/TTDairy-<版本>.apk
+```
+
+- 用 Capacitor 7 把 `dist` 装进安卓工程（`android/`），需要 JDK 21（`D:\AndroidDev\jdk21`）和 Android SDK 35（`D:\AndroidDev\sdk`）。
+- 签名：`android/keystore.properties`（不提交）指向 `D:\AndroidDev\keys\ttdairy-release.jks`，那个文件夹里也有一份配置备份。**签名文件丢了就没法覆盖安装更新。**
+- 出新版前把 `android/app/build.gradle` 里的 `versionCode` 加 1、`versionName` 改掉。
+- 安装包里多的功能：设了提醒的日程和待办会发系统通知（未来 14 天，最多 60 个），状态栏跟随深浅色。网页版不发通知。
