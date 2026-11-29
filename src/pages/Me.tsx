@@ -1,0 +1,232 @@
+import { useRef, useState } from 'react'
+import { LoginSheet } from '../components/account'
+import { IUser } from '../components/Icons'
+import { ConfirmButton, Seg } from '../components/ui'
+import { clearAll, exportAll, importAll, useEvents, useNotes, useSleeps, useTasks } from '../db'
+import { hm, useNow, ymd } from '../lib/date'
+import { cloudEnabled, useSession } from '../lib/supabase'
+import { signOutAndClear, syncNow, useSync } from '../lib/sync'
+import { seedDemo } from '../lib/seed'
+import { getTheme, setTheme, type ThemePref } from '../lib/theme'
+
+export default function Me() {
+  const [theme, setT] = useState<ThemePref>(getTheme)
+  const [msg, setMsg] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const events = useEvents()
+  const tasks = useTasks()
+  const sleeps = useSleeps()
+  const notes = useNotes()
+  const counts = [
+    { label: '日程', n: events?.length },
+    { label: '待办', n: tasks?.length },
+    { label: '作息', n: sleeps?.length },
+    { label: '感想', n: notes?.length },
+  ]
+  const empty = counts.every((c) => c.n === 0)
+  const { session } = useSession()
+
+  const doExport = async () => {
+    const data = await exportAll()
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `TTDairy-备份-${ymd(new Date())}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    setMsg('备份文件已生成，看看浏览器的下载列表。')
+  }
+
+  const doImport = async (f: File) => {
+    try {
+      await importAll(JSON.parse(await f.text()))
+      setMsg('导入完成。')
+    } catch (e) {
+      setMsg('导入失败：' + (e as Error).message)
+    }
+  }
+
+  return (
+    <div className="page">
+      <h1 className="h1 sm">我的</h1>
+
+      <AccountCard />
+
+      <section className="sec">
+        <h2 className="label">外观</h2>
+        <div style={{ paddingTop: 8 }}>
+          <Seg
+            label="外观"
+            options={[
+              { value: 'system', label: '跟随系统' },
+              { value: 'light', label: '浅色' },
+              { value: 'dark', label: '深色' },
+            ]}
+            value={theme}
+            onChange={(v) => {
+              setTheme(v)
+              setT(v)
+            }}
+          />
+        </div>
+      </section>
+
+      <section className="sec">
+        <h2 className="label">数据</h2>
+        <div className="counts" style={{ padding: '10px 0 6px' }}>
+          {counts.map((c) => (
+            <div key={c.label} className="stat">
+              <span>{c.label}</span>
+              <b>{c.n ?? '—'}</b>
+            </div>
+          ))}
+        </div>
+        <button className="list-row" onClick={doExport}>
+          <span>
+            导出备份
+            <span className="sub block">保存成一个 JSON 文件，图片也在里面</span>
+          </span>
+        </button>
+        <button className="list-row" onClick={() => fileRef.current?.click()}>
+          <span>
+            导入备份
+            <span className="sub block">从之前导出的文件恢复，相同的记录会被覆盖</span>
+          </span>
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) doImport(f)
+            e.target.value = ''
+          }}
+        />
+        {empty && !session && (
+          <button className="list-row" onClick={() => seedDemo().then(() => setMsg('示例数据已载入。'))}>
+            <span>
+              载入示例数据
+              <span className="sub block">一些课程、待办、四周的睡眠和几篇感想，用来看效果</span>
+            </span>
+          </button>
+        )}
+        {msg && (
+          <p className="hint" role="status" style={{ paddingTop: 8 }}>
+            {msg}
+          </p>
+        )}
+        {!session && (
+          <div style={{ paddingTop: 16 }}>
+            <ConfirmButton
+              label="清空所有数据"
+              confirmLabel="再点一次，清空后无法恢复"
+              onConfirm={async () => {
+                await clearAll()
+                setMsg('已清空。')
+              }}
+            />
+          </div>
+        )}
+      </section>
+
+      <section className="sec">
+        <h2 className="label">关于</h2>
+        <div className="list-row">
+          <span>TTDairy</span>
+          <span className="sub">0.1.0 · 本地版</span>
+        </div>
+        <div className="list-row">
+          <span>朋友</span>
+          <span className="sub">以后开发</span>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const ago = (t: number, now: number) => {
+  const m = Math.floor((now - t) / 60000)
+  if (m < 1) return '刚刚'
+  if (m < 60) return `${m} 分钟前`
+  return hm(t)
+}
+
+function AccountCard() {
+  const { session, ready } = useSession()
+  const sync = useSync()
+  const now = useNow(30000)
+  const [login, setLogin] = useState(false)
+
+  if (!cloudEnabled) {
+    return (
+      <section className="me-card">
+        <span className="avatar">
+          <IUser size={26} />
+        </span>
+        <div>
+          <div className="me-name">本地模式</div>
+          <p className="hint">还没有配置云端。数据只存在这台设备的浏览器里，换浏览器或清除网站数据会丢失，记得定期导出备份。</p>
+        </div>
+      </section>
+    )
+  }
+  if (!ready) return <section className="me-card" style={{ minHeight: 56 }} />
+
+  if (!session) {
+    return (
+      <section className="me-card">
+        <span className="avatar">
+          <IUser size={26} />
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="me-name">未登录</div>
+          <p className="hint">登录后数据会同步到云端，换设备、换浏览器都不会丢。</p>
+        </div>
+        <button className="btn solid sm" onClick={() => setLogin(true)}>
+          登录
+        </button>
+        {login && <LoginSheet onClose={() => setLogin(false)} />}
+      </section>
+    )
+  }
+
+  const email = session.user.email ?? ''
+  let status: string
+  if (sync.state === 'syncing') status = '正在同步……'
+  else if (sync.state === 'error') status = '同步出错：' + sync.error
+  else if (sync.state === 'offline') status = '离线中，联网后会自动同步'
+  else status = sync.lastAt ? `已同步 · ${ago(sync.lastAt, now)}` : '等待同步'
+  if (sync.pending > 0 && sync.state !== 'syncing') status += ` · ${sync.pending} 条待上传`
+
+  return (
+    <section className="sec">
+      <div className="me-card">
+        <span className="avatar" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>
+          {email.slice(0, 1).toUpperCase()}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="me-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {email}
+          </div>
+          <p className={'hint' + (sync.state === 'error' ? ' warn' : '')} role="status">
+            {status}
+          </p>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 12 }}>
+        <button className="btn sm ghost" disabled={sync.state === 'syncing'} onClick={() => syncNow()}>
+          立即同步
+        </button>
+        <ConfirmButton
+          label="退出登录"
+          confirmLabel={sync.pending > 0 ? `还有 ${sync.pending} 条没上传，仍要退出？` : '再点一次退出（会清空本机数据）'}
+          onConfirm={() => signOutAndClear()}
+        />
+      </div>
+    </section>
+  )
+}
