@@ -1604,3 +1604,25 @@ a {
   color: var(--ink);
   font-weight: 700;
 }
+
+/* ===== 手机上像 App 一样，不被缩放 ===== */
+html {
+  /* 横屏时 iOS 不要自动放大文字 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* 去掉双击放大，双指缩放仍然保留 */
+  touch-action: manipulation;
+}
+html,
+body {
+  /* 页面到头时不再整体回弹 */
+  overscroll-behavior-y: none;
+}
+/* iOS 点进字号小于 16px 的输入框会自动放大整个页面，而且不缩回去，手机上一律用 16px */
+@media (max-width: 899px) {
+  input:not(.title-input):not(.editor-title),
+  textarea:not(.editor-body),
+  select {
+    font-size: 16px !important;
+  }
+}
