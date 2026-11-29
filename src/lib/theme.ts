@@ -1,3 +1,5 @@
+import { syncStatusBar } from './native'
+
 export type ThemePref = 'system' | 'light' | 'dark'
 
 const KEY = 'ttd-theme'
@@ -16,6 +18,7 @@ export function applyTheme(t: ThemePref) {
   const root = document.documentElement
   if (t === 'system') delete root.dataset.theme
   else root.dataset.theme = t
+  syncStatusBar()
 }
 
 export function setTheme(t: ThemePref) {

@@ -3,6 +3,7 @@ import { EventsDB, NotesDB, SleepsDB, TasksDB, type EventItem, type Repeat, type
 import { durText, fromLocalInput, fromMin, md, nextHalfHour, parseYmd, toLocalInput, toMin, ymd } from '../lib/date'
 import { go } from '../lib/nav'
 import { isEnter } from '../lib/keys'
+import { isNative } from '../lib/native'
 import { isNap } from '../lib/sleep'
 import { ICalendar, ICheck, IMoon, IPen } from './Icons'
 import { ConfirmButton, Field, Seg, Sheet } from './ui'
@@ -99,7 +100,7 @@ export function EventSheet({ event, occurrence, defaults, onClose }: EventSheetP
           <input type="date" value={f.until ?? ''} min={f.date} onChange={(e) => set({ until: e.target.value || null })} />
         </Field>
       )}
-      <Field label="提醒" hint="提醒时间会先存着，网页版暂时不会弹出，等手机 App 再生效。">
+      <Field label="提醒" hint={isNative ? '到时间会发通知提醒你。' : '提醒时间会先存着，网页版不会弹出通知，在安卓 / 鸿蒙安装包里才生效。'}>
         <select value={f.remind ?? ''} onChange={(e) => set({ remind: e.target.value === '' ? null : Number(e.target.value) })}>
           <option value="">不提醒</option>
           <option value="0">开始时</option>
@@ -187,7 +188,7 @@ export function TaskSheet({ task, onClose }: { task?: Task; onClose: () => void 
           )}
         </div>
       </Field>
-      <Field label="提醒" hint="网页版暂时不会弹出提醒，等手机 App 再生效。">
+      <Field label="提醒" hint={isNative ? '到时间会发通知提醒你。' : '网页版不会弹出通知，在安卓 / 鸿蒙安装包里才生效。'}>
         <div className="inline">
           <input type="datetime-local" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
           {remindAt && (

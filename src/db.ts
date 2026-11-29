@@ -96,6 +96,8 @@ export const db = new TTDB()
 /** 本地数据有改动时发出通知，同步模块据此安排上传 */
 export const localChange = new EventTarget()
 export const notifyChange = () => localChange.dispatchEvent(new Event('change'))
+/** 从云端拉下来的数据写进本地时发出（不触发上传） */
+export const remoteChange = new EventTarget()
 
 export function uid(): string {
   // randomUUID 只在 https / localhost 下可用，局域网 http 访问时走后备

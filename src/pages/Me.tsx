@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LoginSheet } from '../components/account'
 import { IUser } from '../components/Icons'
 import { ConfirmButton, Seg } from '../components/ui'
 import { clearAll, exportAll, importAll, useEvents, useNotes, useSleeps, useTasks } from '../db'
 import { hm, useNow, ymd } from '../lib/date'
 import { cloudEnabled, useSession } from '../lib/supabase'
+import { isNative } from '../lib/native'
+import { getScheduledCount, rescheduleReminders, testNotification } from '../lib/reminders'
 import { signOutAndClear, syncNow, useSync } from '../lib/sync'
 import { seedDemo } from '../lib/seed'
 import { getTheme, setTheme, type ThemePref } from '../lib/theme'
@@ -70,6 +72,8 @@ export default function Me() {
           />
         </div>
       </section>
+
+      {isNative && <NotifySection />}
 
       <section className="sec">
         <h2 className="label">数据</h2>
@@ -137,7 +141,7 @@ export default function Me() {
         <h2 className="label">关于</h2>
         <div className="list-row">
           <span>TTDairy</span>
-          <span className="sub">0.1.0 · 本地版</span>
+          <span className="sub">0.1.0 · {isNative ? '安装包' : '网页版'}</span>
         </div>
         <div className="list-row">
           <span>朋友</span>
@@ -227,6 +231,48 @@ function AccountCard() {
           onConfirm={() => signOutAndClear()}
         />
       </div>
+    </section>
+  )
+}
+
+function NotifySection() {
+  const [count, setCount] = useState<number | null>(null)
+  const [msg, setMsg] = useState('')
+  const refresh = async () => {
+    await rescheduleReminders()
+    setCount(getScheduledCount())
+  }
+  useEffect(() => {
+    refresh()
+  }, [])
+  return (
+    <section className="sec">
+      <h2 className="label">通知提醒</h2>
+      <div className="list-row">
+        <span>
+          已安排的提醒
+          <span className="sub block">设了提醒的日程和待办，未来 14 天内到时间会发通知</span>
+        </span>
+        <span className="sub">{count ?? '—'} 个</span>
+      </div>
+      <button
+        className="list-row"
+        onClick={async () => {
+          const ok = await testNotification()
+          setMsg(ok ? '5 秒后会弹出一条测试通知。' : '没有通知权限：到手机的 设置 → 应用和服务 → 应用管理 → TTDairy → 通知管理 里打开。')
+          refresh()
+        }}
+      >
+        <span>
+          发一条测试通知
+          <span className="sub block">鸿蒙如果收不到后台通知，把 TTDairy 的“应用启动管理”改成手动，允许自启动和后台活动</span>
+        </span>
+      </button>
+      {msg && (
+        <p className="hint" role="status" style={{ paddingTop: 8 }}>
+          {msg}
+        </p>
+      )}
     </section>
   )
 }

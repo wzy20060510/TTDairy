@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.wzy20060510.ttdairy",
+  "appName": "TTDairy",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_ttd",
+      "iconColor": "#111111"
+    }
+  }
+}

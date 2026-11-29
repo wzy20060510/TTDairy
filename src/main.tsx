@@ -5,11 +5,13 @@ import '@fontsource-variable/inter'
 import './styles.css'
 import { applyTheme, getTheme } from './lib/theme'
 import { startSync } from './lib/sync'
+import { initNative, isNative } from './lib/native'
 import App from './App'
 
 applyTheme(getTheme())
-registerSW({ immediate: true })
+if (!isNative) registerSW({ immediate: true })
 startSync()
+initNative()
 
 // 不允许双指缩放：iOS 会忽略 viewport 里的 user-scalable=no，只能在手势上拦
 const stop = (e: Event) => e.preventDefault()

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { clearAll, countLocal, countPending, db, localChange, TABLES, type Base, type TableName } from '../db'
+import { clearAll, countLocal, countPending, db, localChange, remoteChange, TABLES, type Base, type TableName } from '../db'
 import { uploadPendingImages } from './images'
 import { currentSession, explain, supabase } from './supabase'
 
@@ -173,6 +173,7 @@ async function applyRemote(t: TableName, rows: Row[]) {
     if (puts.length) await table.bulkPut(puts)
     for (const id of clean) await table.update(id, { dirty: 0 })
   })
+  remoteChange.dispatchEvent(new Event('change'))
 }
 
 /* ---------------- 上传 ---------------- */
