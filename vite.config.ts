@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 export default defineConfig({
   // 相对路径，方便以后放到 GitHub Pages 的子目录
   base: './',
+  // 版本号只在 package.json 里改一处
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({
@@ -30,6 +35,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // 只缓存拉丁字符的字体，中文用系统字体
         globIgnores: ['**/*cyrillic*', '**/*greek*', '**/*vietnamese*'],
+        // 分享页和安装包下载不能被离线缓存“兜底”成首页
+        navigateFallbackDenylist: [/\/share\//, /\/download\//],
       },
     }),
   ],

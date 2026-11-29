@@ -3,6 +3,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_KEY?: string
 }
 
+declare const __APP_VERSION__: string
+
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }

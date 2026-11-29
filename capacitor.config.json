@@ -7,6 +7,11 @@
     "adjustMarginsForEdgeToEdge": "auto"
   },
   "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "backgroundColor": "#ffffff",
+      "style": "LIGHT"
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_ttd",
       "iconColor": "#111111"

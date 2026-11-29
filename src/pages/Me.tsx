@@ -11,6 +11,8 @@ import { signOutAndClear, syncNow, useSync } from '../lib/sync'
 import { seedDemo } from '../lib/seed'
 import { getTheme, setTheme, type ThemePref } from '../lib/theme'
 
+const SHARE_URL = 'https://wzy20060510.github.io/TTDairy/share/'
+
 export default function Me() {
   const [theme, setT] = useState<ThemePref>(getTheme)
   const [msg, setMsg] = useState('')
@@ -141,8 +143,27 @@ export default function Me() {
         <h2 className="label">关于</h2>
         <div className="list-row">
           <span>TTDairy</span>
-          <span className="sub">0.1.0 · {isNative ? '安装包' : '网页版'}</span>
+          <span className="sub">{__APP_VERSION__} · {isNative ? '安装包' : '网页版'}</span>
         </div>
+        <a
+          className="list-row"
+          href={SHARE_URL}
+          target="_blank"
+          rel="noopener"
+          style={{ textDecoration: 'none' }}
+          onClick={(e) => {
+            // 手机浏览器支持系统分享就直接弹分享面板，否则打开说明页
+            if (navigator.share) {
+              e.preventDefault()
+              navigator.share({ title: 'TTDairy', text: '日程、待办、作息和感想记在一个地方，点开看怎么安装：', url: SHARE_URL }).catch(() => {})
+            }
+          }}
+        >
+          <span>
+            分享给朋友
+            <span className="sub block">发一个安装说明页，iPhone、鸿蒙 / 安卓、电脑的装法都在里面</span>
+          </span>
+        </a>
         <div className="list-row">
           <span>朋友</span>
           <span className="sub">以后开发</span>
