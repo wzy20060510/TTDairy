@@ -37,7 +37,7 @@ export function LoginSheet({ onClose }: { onClose: () => void }) {
     const raw = code.trim()
     const isLink = /https?:|token=|token%3D/i.test(raw)
     const c = raw.replace(/\s/g, '')
-    if (!isLink && !/^\d{6,10}$/.test(c)) return setErr('请填邮件里的那串数字，或者粘贴邮件里的登录链接')
+    if (!isLink && !/^\d{6,10}$/.test(c)) return setErr('请填邮件里的那串数字')
     setBusy(true)
     setErr('')
     const e = isLink ? await verifyLink(raw) : await verifyCode(mail, c)
@@ -70,15 +70,13 @@ export function LoginSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <p className="hint">
-            邮件已经发到 <b style={{ color: 'var(--ink)' }}>{mail}</b>，没收到的话看看垃圾邮件。
+            验证码已经发到 <b style={{ color: 'var(--ink)' }}>{mail}</b>，没收到的话看看垃圾邮件。
           </p>
-          <Field
-            label="验证码"
-            hint="如果邮件里只有一个“Sign in”按钮、没有数字：右键（手机上长按）按钮，复制链接地址，粘贴到这里。不要直接点它。"
-          >
+          <Field label="验证码">
             <input
+              inputMode="numeric"
               autoComplete="one-time-code"
-              placeholder="邮件里的数字，或粘贴登录链接"
+              placeholder="邮件里的数字"
               value={code}
               autoFocus
               onChange={(e) => setCode(e.target.value)}
