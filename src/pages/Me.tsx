@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { LoginSheet } from '../components/account'
+import { LoginSheet, ProfileSheet } from '../components/account'
 import { IUser } from '../components/Icons'
 import { ConfirmButton, Seg } from '../components/ui'
 import { clearAll, exportAll, importAll, useEvents, useNotes, useSleeps, useTasks } from '../db'
 import { hm, useNow, ymd } from '../lib/date'
 import { cloudEnabled, useSession } from '../lib/supabase'
 import { isNative } from '../lib/native'
+import { displayName, useProfile } from '../lib/profile'
 import { getScheduledCount, rescheduleReminders, testNotification } from '../lib/reminders'
 import { signOutAndClear, syncNow, useSync } from '../lib/sync'
 import { seedDemo } from '../lib/seed'
@@ -185,6 +186,8 @@ function AccountCard() {
   const sync = useSync()
   const now = useNow(30000)
   const [login, setLogin] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const { profile } = useProfile()
 
   if (!cloudEnabled) {
     return (
@@ -220,6 +223,7 @@ function AccountCard() {
   }
 
   const email = session.user.email ?? ''
+  const name = displayName(profile, email)
   let status: string
   if (sync.state === 'syncing') status = '正在同步……'
   else if (sync.state === 'error') status = '同步出错：' + sync.error
@@ -229,20 +233,29 @@ function AccountCard() {
 
   return (
     <section className="sec">
-      <div className="me-card">
+      <button className="me-card me-card-btn" onClick={() => setEditing(true)} aria-label="编辑个人资料">
         <span className="avatar" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>
-          {email.slice(0, 1).toUpperCase()}
+          {name.slice(0, 1).toUpperCase()}
         </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="me-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {email}
-          </div>
-          <p className={'hint' + (sync.state === 'error' ? ' warn' : '')} role="status">
-            {status}
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span className="me-name ellipsis">{name}</span>
+          <span className="hint ellipsis">{profile?.username ? `@${profile.username} · ${email}` : email}</span>
+        </span>
+        <span className="sub">编辑</span>
+      </button>
+      {profile && !profile.username && (
+        <button className="notice" style={{ marginTop: 12, textAlign: 'left', width: '100%' }} onClick={() => setEditing(true)}>
+          <p>
+            <b>设置一个用户名</b>
+            <br />
+            以后朋友可以搜它加你，昵称和生日也可以一起填。
           </p>
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 12 }}>
+        </button>
+      )}
+      <p className={'hint' + (sync.state === 'error' ? ' warn' : '')} role="status" style={{ paddingTop: 12 }}>
+        {status}
+      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 8 }}>
         <button className="btn sm ghost" disabled={sync.state === 'syncing'} onClick={() => syncNow()}>
           立即同步
         </button>
@@ -252,6 +265,7 @@ function AccountCard() {
           onConfirm={() => signOutAndClear()}
         />
       </div>
+      {editing && <ProfileSheet profile={profile} email={email} onClose={() => setEditing(false)} />}
     </section>
   )
 }

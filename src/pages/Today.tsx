@@ -7,6 +7,8 @@ import { durText, md, toMin, useNow, weekdayName, ymd } from '../lib/date'
 import { eventsOn } from '../lib/recur'
 import { seedDemo } from '../lib/seed'
 import { isEnter } from '../lib/keys'
+import { displayName, isBirthday, useProfile } from '../lib/profile'
+import { useSession } from '../lib/supabase'
 
 export default function Today() {
   const now = useNow(30000)
@@ -19,6 +21,10 @@ export default function Today() {
   const sleeps = useSleeps()
   const notes = useNotes()
   const { open, node } = useSheet()
+  const { profile } = useProfile()
+  const { session } = useSession()
+  const bday = isBirthday(profile?.birthday ?? null, nowD)
+  const who = displayName(profile, session?.user.email)
   const [draft, setDraft] = useState('')
 
   const loading = !events || !tasks || !sleeps || !notes
@@ -65,6 +71,7 @@ export default function Today() {
         <div>
           <div className="eyebrow">{weekdayName(nowD)}</div>
           <h1 className="h1">{md(nowD)}</h1>
+          {bday && <p className="bday">生日快乐{who ? `，${who}` : ''}</p>}
         </div>
         <button className="fab" aria-label="新建" onClick={() => open({ kind: 'add', date: today })}>
           <IPlus size={20} sw={2} />

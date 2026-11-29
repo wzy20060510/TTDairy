@@ -113,3 +113,40 @@ create policy "ttd own images" on storage.objects
   for all to authenticated
   using (bucket_id = 'images' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ============ 个人资料（0.1.2 新增） ============
+-- 用户名全站唯一（以后加好友靠它搜），只能小写字母、数字、下划线，3–20 位；昵称随意；生日只有自己能看
+create table if not exists public.profiles (
+  user_id     uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  username    text unique,
+  nickname    text not null default '',
+  birthday    text,                       -- YYYY-MM-DD
+  updated_at  timestamptz not null default now(),
+  constraint profiles_username_format check (username is null or username ~ '^[a-z0-9_]{3,20}$'),
+  constraint profiles_nickname_length check (char_length(nickname) <= 20)
+);
+
+alter table public.profiles enable row level security;
+drop policy if exists "own profile" on public.profiles;
+create policy "own profile" on public.profiles
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+grant select, insert, update, delete on public.profiles to authenticated;
+revoke all on public.profiles from anon;
+
+-- 检查用户名是否可用：只返回能不能用，看不到别人的任何资料
+create or replace function public.username_available(name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select not exists (
+    select 1 from public.profiles
+    where username = lower(name) and user_id <> auth.uid()
+  );
+$$;
+revoke all on function public.username_available(text) from public, anon;
+grant execute on function public.username_available(text) to authenticated;

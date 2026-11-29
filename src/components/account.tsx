@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isEnter } from '../lib/keys'
+import { saveProfile, USERNAME_RE, usernameAvailable, type Profile } from '../lib/profile'
 import { sendCode, verifyCode, verifyLink } from '../lib/supabase'
 import { resolveMerge, useSync } from '../lib/sync'
 import { Field, Sheet } from './ui'
@@ -129,6 +130,115 @@ export function MergeDialog() {
       <button className="btn btn-danger" disabled={busy} onClick={() => pick('discard')}>
         丢掉本机数据
       </button>
+    </Sheet>
+  )
+}
+
+/** 编辑个人资料：昵称、用户名（全站唯一）、生日 */
+export function ProfileSheet({ profile, email, onClose }: { profile: Profile | null; email: string; onClose: () => void }) {
+  const [nickname, setNickname] = useState(profile?.nickname ?? '')
+  const [username, setUsername] = useState(profile?.username ?? '')
+  const [birthday, setBirthday] = useState(profile?.birthday ?? '')
+  const [check, setCheck] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'unknown'>('idle')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const name = username.trim().toLowerCase()
+  const unchanged = name === (profile?.username ?? '')
+  const formatOk = name === '' || USERNAME_RE.test(name)
+
+  // 停止输入半秒后去云端查用户名有没有被占用
+  useEffect(() => {
+    if (!name || unchanged || !formatOk) {
+      setCheck('idle')
+      return
+    }
+    setCheck('checking')
+    let alive = true
+    const t = setTimeout(async () => {
+      const ok = await usernameAvailable(name)
+      if (alive) setCheck(ok === null ? 'unknown' : ok ? 'ok' : 'taken')
+    }, 500)
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
+  }, [name, unchanged, formatOk])
+
+  let usernameHint = '以后朋友可以搜这个加你。只能用小写字母、数字和下划线，3 到 20 位。'
+  let usernameWarn = false
+  if (!formatOk) {
+    usernameHint = name.length < 3 ? '至少 3 位' : name.length > 20 ? '最多 20 位' : '只能用小写字母、数字和下划线'
+    usernameWarn = true
+  } else if (check === 'checking') usernameHint = '正在检查能不能用……'
+  else if (check === 'ok') usernameHint = '可以用'
+  else if (check === 'taken') {
+    usernameHint = '已经被别人用了，换一个吧'
+    usernameWarn = true
+  } else if (check === 'unknown') usernameHint = '现在查不了是否被占用（可能没联网），保存时会再检查'
+
+  const nickOk = nickname.trim().length <= 20
+  const canSave = !busy && formatOk && nickOk && check !== 'taken' && check !== 'checking'
+
+  const save = async () => {
+    if (!canSave) return
+    setBusy(true)
+    setErr('')
+    const e = await saveProfile({ nickname, username: name || null, birthday: birthday || null })
+    setBusy(false)
+    if (e) return setErr(e)
+    onClose()
+  }
+
+  return (
+    <Sheet title="个人资料" onClose={onClose} onSave={save} saveDisabled={!canSave}>
+      <Field label="昵称">
+        <input
+          placeholder={email.split('@')[0]}
+          maxLength={20}
+          value={nickname}
+          autoFocus={!profile?.nickname}
+          onChange={(e) => setNickname(e.target.value)}
+          onKeyDown={(e) => isEnter(e) && save()}
+        />
+      </Field>
+      <div className="field">
+        <label className="flabel" htmlFor="ttd-username">
+          用户名
+        </label>
+        <div className="at-input">
+          <span aria-hidden="true">@</span>
+          <input
+            id="ttd-username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="比如 tingtong"
+            maxLength={20}
+            value={username}
+            onChange={(e) => setUsername(e.target.value.replace(/\s/g, '').toLowerCase())}
+            onKeyDown={(e) => isEnter(e) && save()}
+            aria-describedby="ttd-username-hint"
+          />
+        </div>
+        <span id="ttd-username-hint" className={'hint' + (usernameWarn ? ' warn' : '')} role="status">
+          {usernameHint}
+        </span>
+      </div>
+      <Field label="生日">
+        <div className="inline">
+          <input type="date" value={birthday} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirthday(e.target.value)} />
+          {birthday && (
+            <button type="button" className="btn ghost sm" onClick={() => setBirthday('')}>
+              清除
+            </button>
+          )}
+        </div>
+      </Field>
+      <Field label="邮箱">
+        <input value={email} readOnly disabled />
+      </Field>
+      {err && <p className="hint warn">{err}</p>}
     </Sheet>
   )
 }

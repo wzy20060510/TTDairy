@@ -1646,3 +1646,51 @@ body {
     font-size: 16px !important;
   }
 }
+
+/* 用户名输入框前面的 @ */
+.at-input {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.at-input:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.at-input span {
+  padding-left: 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.field .at-input input {
+  background: transparent;
+  padding-left: 4px;
+  box-shadow: none !important;
+}
+.field input:disabled {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* 「我的」顶部的资料卡可以点开编辑 */
+.me-card-btn {
+  width: 100%;
+  text-align: left;
+  padding: 4px 0;
+  border-radius: 14px;
+}
+.me-card-btn:hover .sub {
+  color: var(--ink);
+}
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 生日当天日期下面的一句话 */
+.bday {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}

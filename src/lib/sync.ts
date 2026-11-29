@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { clearAll, countLocal, countPending, db, localChange, remoteChange, TABLES, type Base, type TableName } from '../db'
 import { uploadPendingImages } from './images'
+import { clearProfile } from './profile'
 import { currentSession, explain, supabase } from './supabase'
 
 /* ======================================================================
@@ -276,6 +277,7 @@ export async function resolveMerge(choice: 'merge' | 'discard') {
 export async function signOutAndClear() {
   const s = currentSession()
   await clearAll()
+  clearProfile()
   ls.del(OWNER)
   if (s) for (const t of TABLES) ls.del(cursorKey(s.user.id, t))
   await supabase?.auth.signOut()

@@ -6,11 +6,13 @@ import './styles.css'
 import { applyTheme, getTheme } from './lib/theme'
 import { startSync } from './lib/sync'
 import { initNative, isNative } from './lib/native'
+import { startProfile } from './lib/profile'
 import App from './App'
 
 applyTheme(getTheme())
 if (!isNative) registerSW({ immediate: true })
 startSync()
+startProfile()
 initNative()
 
 // 不允许双指缩放：iOS 会忽略 viewport 里的 user-scalable=no，只能在手势上拦
