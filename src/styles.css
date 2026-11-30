@@ -16,7 +16,12 @@
   color-scheme: light;
   --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
     'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  /* 底栏：没有底部安全区（安卓、电脑）时 64px。
+   * iPhone 底部有横条安全区（约 34px），原来整条要 98px 太高：图标区收到 52px，安全区只让出一部分，整条约 74px */
   --tab-h: 64px;
+  --sab: env(safe-area-inset-bottom, 0px);
+  --tab-pad: max(calc(var(--sab) - 12px), 0px);
+  --tab-total: max(var(--tab-h), calc(52px + var(--tab-pad)));
   --side-w: 220px;
   --hour: 48px;
 }
@@ -292,7 +297,7 @@ a {
 }
 .main {
   min-height: 100dvh;
-  padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
+  padding-bottom: var(--tab-total);
   display: flex;
   flex-direction: column;
 }
@@ -302,8 +307,8 @@ a {
   right: 0;
   bottom: 0;
   z-index: 20;
-  height: calc(var(--tab-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  height: var(--tab-total);
+  padding-bottom: var(--tab-pad);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--bg);
