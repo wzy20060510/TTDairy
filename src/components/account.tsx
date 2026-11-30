@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isEnter } from '../lib/keys'
-import { saveProfile, USERNAME_RE, usernameAvailable, type Profile } from '../lib/profile'
+import { removeAvatar, saveProfile, uploadAvatar, USERNAME_RE, usernameAvailable, useProfile, type Profile } from '../lib/profile'
+import { Avatar, AvatarCropper } from './Avatar'
 import { sendCode, verifyCode, verifyLink } from '../lib/supabase'
 import { resolveMerge, useSync } from '../lib/sync'
 import { Field, Sheet } from './ui'
@@ -123,7 +124,6 @@ export function MergeDialog() {
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.7 }}>
         这台设备上有 {askMerge} 条登录前的记录。要把它们合并到这个账号里，还是丢掉，只用云端的数据？
       </p>
-      <p className="hint">如果之前载入过示例数据、不想要了，选“丢掉”。</p>
       <button className="btn solid" disabled={busy} onClick={() => pick('merge')}>
         合并到账号
       </button>
@@ -192,6 +192,7 @@ export function ProfileSheet({ profile, email, onClose }: { profile: Profile | n
 
   return (
     <Sheet title="个人资料" onClose={onClose} onSave={save} saveDisabled={!canSave}>
+      <AvatarEditor fallbackName={nickname || name || email.split('@')[0]} />
       <Field label="昵称">
         <input
           placeholder={email.split('@')[0]}
@@ -240,5 +241,68 @@ export function ProfileSheet({ profile, email, onClose }: { profile: Profile | n
       </Field>
       {err && <p className="hint warn">{err}</p>}
     </Sheet>
+  )
+}
+
+/** 头像：选照片 → 裁剪 → 立即上传（不用等点“保存”） */
+function AvatarEditor({ fallbackName }: { fallbackName: string }) {
+  const { profile } = useProfile()
+  const [file, setFile] = useState<File | null>(null)
+  const [msg, setMsg] = useState('')
+  const [warn, setWarn] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="av-edit">
+      <Avatar p={{ avatar: profile?.avatar, nickname: fallbackName }} size={72} />
+      <div className="av-edit-btns">
+        <button type="button" className="btn ghost sm" disabled={busy} onClick={() => input.current?.click()}>
+          {profile?.avatar ? '更换头像' : '设置头像'}
+        </button>
+        {profile?.avatar && (
+          <button
+            type="button"
+            className="text-btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              const e = await removeAvatar()
+              setBusy(false)
+              setWarn(!!e)
+              setMsg(e ?? '')
+            }}
+          >
+            移除
+          </button>
+        )}
+      </div>
+      {msg && <p className={'hint' + (warn ? ' warn' : '')}>{msg}</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) setFile(f)
+          e.target.value = ''
+        }}
+      />
+      {file && (
+        <AvatarCropper
+          file={file}
+          onCancel={() => setFile(null)}
+          onDone={async (blob) => {
+            const e = await uploadAvatar(blob)
+            if (e) throw new Error(e)
+            setFile(null)
+            setWarn(false)
+            setMsg('')
+          }}
+        />
+      )}
+    </div>
   )
 }

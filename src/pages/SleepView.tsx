@@ -9,11 +9,8 @@ import { dayStats, isNap, sleepDay, summary, type DayStat } from '../lib/sleep'
 
 const H = 3600000
 
-export default function SleepView() {
-  const now = useNow(30000)
-  const today = ymd(new Date(now))
-  const sleeps = useSleeps() ?? []
-  const { open, node } = useSheet()
+/** 周 / 月范围：切换、前后翻 */
+export function useSleepRange(today: string) {
   const [mode, setMode] = useState<'week' | 'month'>('week')
   const [anchor, setAnchor] = useState(today)
   const a = parseYmd(anchor)
@@ -33,7 +30,71 @@ export default function SleepView() {
     const e = parseYmd(days[6])
     label = `${md(s)} – ${s.getMonth() === e.getMonth() ? e.getDate() + '日' : md(e)}`
   } else label = `${a.getFullYear()}年${a.getMonth() + 1}月`
-  const hasToday = days.includes(today)
+  return { mode, setMode, days, step, label, hasToday: days.includes(today), toToday: () => setAnchor(today) }
+}
+
+export function RangeToolbar({ r }: { r: ReturnType<typeof useSleepRange> }) {
+  return (
+    <div className="toolbar">
+      <Seg
+        size="sm"
+        label="统计范围"
+        options={[
+          { value: 'week', label: '周' },
+          { value: 'month', label: '月' },
+        ]}
+        value={r.mode}
+        onChange={r.setMode}
+      />
+      <span className="grow" />
+      {!r.hasToday && (
+        <button className="btn ghost sm" onClick={r.toToday}>
+          本{r.mode === 'week' ? '周' : '月'}
+        </button>
+      )}
+      <div className="navgrp">
+        <button className="icon-btn" aria-label="上一段" onClick={() => r.step(-1)}>
+          <ILeft size={18} />
+        </button>
+        <span className="nav-label">{r.label}</span>
+        <button className="icon-btn" aria-label="下一段" onClick={() => r.step(1)}>
+          <IRight size={18} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function SleepStats({ sum }: { sum: ReturnType<typeof summary> }) {
+  return (
+    <div className="stats">
+      <div className="stat">
+        <span>平均夜间睡眠</span>
+        <b>{sum.avgNight != null ? durText(sum.avgNight) : '—'}</b>
+      </div>
+      <div className="stat">
+        <span>平均入睡</span>
+        <b>{sum.avgBed ?? '—'}</b>
+      </div>
+      <div className="stat">
+        <span>平均起床</span>
+        <b>{sum.avgWake ?? '—'}</b>
+      </div>
+      <div className="stat">
+        <span>午睡</span>
+        <b>{sum.naps} 次</b>
+      </div>
+    </div>
+  )
+}
+
+export default function SleepView() {
+  const now = useNow(30000)
+  const today = ymd(new Date(now))
+  const sleeps = useSleeps() ?? []
+  const { open, node } = useSheet()
+  const r = useSleepRange(today)
+  const { days, mode } = r
 
   const stats = useMemo(() => dayStats(sleeps, days), [sleeps, days])
   const sum = useMemo(() => summary(sleeps, days), [sleeps, days])
@@ -55,52 +116,9 @@ export default function SleepView() {
         onBackfill={(d) => open({ kind: 'sleep', defaults: d })}
       />
 
-      <div className="toolbar">
-        <Seg
-          size="sm"
-          label="统计范围"
-          options={[
-            { value: 'week', label: '周' },
-            { value: 'month', label: '月' },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
-        <span className="grow" />
-        {!hasToday && (
-          <button className="btn ghost sm" onClick={() => setAnchor(today)}>
-            本{mode === 'week' ? '周' : '月'}
-          </button>
-        )}
-        <div className="navgrp">
-          <button className="icon-btn" aria-label="上一段" onClick={() => step(-1)}>
-            <ILeft size={18} />
-          </button>
-          <span className="nav-label">{label}</span>
-          <button className="icon-btn" aria-label="下一段" onClick={() => step(1)}>
-            <IRight size={18} />
-          </button>
-        </div>
-      </div>
+      <RangeToolbar r={r} />
 
-      <div className="stats">
-        <div className="stat">
-          <span>平均夜间睡眠</span>
-          <b>{sum.avgNight != null ? durText(sum.avgNight) : '—'}</b>
-        </div>
-        <div className="stat">
-          <span>平均入睡</span>
-          <b>{sum.avgBed ?? '—'}</b>
-        </div>
-        <div className="stat">
-          <span>平均起床</span>
-          <b>{sum.avgWake ?? '—'}</b>
-        </div>
-        <div className="stat">
-          <span>午睡</span>
-          <b>{sum.naps} 次</b>
-        </div>
-      </div>
+      <SleepStats sum={sum} />
 
       <SleepChart stats={stats} today={today} mode={mode} />
 
@@ -138,7 +156,7 @@ export default function SleepView() {
 }
 
 /* 每天一根柱：夜间睡眠在下，午睡叠在上面，中间留 2px 缝 */
-function SleepChart({ stats, today, mode }: { stats: DayStat[]; today: string; mode: 'week' | 'month' }) {
+export function SleepChart({ stats, today, mode }: { stats: DayStat[]; today: string; mode: 'week' | 'month' }) {
   const [active, setActive] = useState<number | null>(null)
   const maxH = Math.max(10, ...stats.map((s) => (s.night + s.nap) / H))
   const top = Math.ceil(maxH / 2) * 2

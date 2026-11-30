@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { clearAll, countLocal, countPending, db, localChange, remoteChange, TABLES, type Base, type TableName } from '../db'
 import { uploadPendingImages } from './images'
 import { clearProfile } from './profile'
+import { dropLocalStarter, ensureAccountStarter, ensureLocalStarter } from './starter'
 import { currentSession, explain, supabase } from './supabase'
 
 /* ======================================================================
@@ -145,7 +146,7 @@ async function pull(t: TableName, userId: string) {
   let lastId: string | null = null
 
   for (;;) {
-    let q = sb.from(t).select('*').order('synced_at').order('id').limit(PAGE)
+    let q = sb.from(t).select('*').eq('user_id', userId).order('synced_at').order('id').limit(PAGE)
     if (lastTs && lastId) q = q.or(`synced_at.gt."${lastTs}",and(synced_at.eq."${lastTs}",id.gt.${lastId})`)
     else if (lastTs) q = q.gt('synced_at', lastTs)
     const { data, error } = await q
@@ -202,8 +203,12 @@ async function push(t: TableName) {
 let running: Promise<void> | null = null
 let again = false
 let timer: ReturnType<typeof setTimeout> | undefined
+let failures = 0 // 连续失败次数，用来拉长自动重试的间隔
+
+let retryTimer: ReturnType<typeof setTimeout> | undefined
 
 export function requestSync(delay = 0) {
+  clearTimeout(retryTimer)
   clearTimeout(timer)
   timer = setTimeout(() => void syncNow(), delay)
 }
@@ -227,6 +232,7 @@ export async function syncNow(): Promise<void> {
   // 本机数据还没归属账号：空的直接认领；有数据就先问用户
   const owner = ls.get(OWNER)
   if (owner !== userId) {
+    if (owner == null) await dropLocalStarter() // 没登录时加的入门内容不算“本机数据”
     const n = await countLocal()
     if (n > 0 && owner == null) {
       set({ askMerge: n, state: 'idle' })
@@ -243,9 +249,17 @@ export async function syncNow(): Promise<void> {
       for (const t of TABLES) await push(t)
       await uploadPendingImages(userId)
       set({ state: 'idle', lastAt: Date.now() })
+      failures = 0
+      // 完整拉取过一次之后才加入门内容，免得把别的设备上删掉的又加回来
+      await ensureAccountStarter(userId)
     } catch (e) {
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
       set({ state: offline ? 'offline' : 'error', error: offline ? null : explain(e) })
+      // 出错后自己重试：10 秒、30 秒、1 分钟……最长 5 分钟；没网就等联网事件
+      if (!offline) {
+        failures++
+        retryTimer = setTimeout(() => requestSync(0), Math.min(300, [10, 30, 60, 120][failures - 1] ?? 300) * 1000)
+      }
     } finally {
       running = null
       await refreshPending()
@@ -287,18 +301,25 @@ export async function signOutAndClear() {
 /** 在 main.tsx 里调用一次 */
 export function startSync() {
   refreshPending()
-  if (!supabase) return
+  if (!supabase) {
+    ensureLocalStarter()
+    return
+  }
   supabase.auth.onAuthStateChange((event, session) => {
     if (session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) requestSync(0)
     if (!session) set({ state: 'off', askMerge: null })
+    // 没登录打开时：这台设备加一次入门内容
+    if (!session && event === 'INITIAL_SESSION') ensureLocalStarter()
   })
   localChange.addEventListener('change', () => {
     refreshPending()
     if (currentSession()) requestSync(1500)
   })
   window.addEventListener('online', () => requestSync(0))
+  // 回到前台时拉一下；切到后台（锁屏、切走、关掉）前把没传的赶紧传上去
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') requestSync(0)
+    else if (currentSession() && st.pending > 0) void syncNow()
   })
   setInterval(() => {
     if (document.visibilityState === 'visible' && currentSession()) requestSync(0)

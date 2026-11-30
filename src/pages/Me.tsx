@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoginSheet, ProfileSheet } from '../components/account'
-import { IUser } from '../components/Icons'
+import { Avatar } from '../components/Avatar'
+import { ICheck, ILeft, IUser } from '../components/Icons'
 import { ConfirmButton, Seg } from '../components/ui'
 import { clearAll, exportAll, importAll, useEvents, useNotes, useSleeps, useTasks } from '../db'
 import { hm, useNow, ymd } from '../lib/date'
 import { cloudEnabled, useSession } from '../lib/supabase'
 import { isNative } from '../lib/native'
-import { displayName, useProfile } from '../lib/profile'
+import { choosePalette, displayName, useProfile } from '../lib/profile'
 import { getScheduledCount, rescheduleReminders, testNotification } from '../lib/reminders'
 import { signOutAndClear, syncNow, useSync } from '../lib/sync'
-import { seedDemo } from '../lib/seed'
-import { getTheme, setTheme, type ThemePref } from '../lib/theme'
+import { getPalette, onPaletteChange, PALETTES, setTheme, getTheme, type Palette, type ThemePref } from '../lib/theme'
 
 const SHARE_URL = 'https://wzy20060510.github.io/TTDairy/share/'
 
 export default function Me() {
   const [theme, setT] = useState<ThemePref>(getTheme)
+  const [palette, setP] = useState<Palette>(getPalette)
+  useEffect(() => onPaletteChange(() => setP(getPalette())), [])
   const [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const events = useEvents()
@@ -28,7 +30,6 @@ export default function Me() {
     { label: '作息', n: sleeps?.length },
     { label: '感想', n: notes?.length },
   ]
-  const empty = counts.every((c) => c.n === 0)
   const { session } = useSession()
 
   const doExport = async () => {
@@ -53,13 +54,35 @@ export default function Me() {
 
   return (
     <div className="page">
-      <h1 className="h1 sm">我的</h1>
+      <div>
+        <button className="back" onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.hash = '#/today'))}>
+          <ILeft size={20} />
+          今天
+        </button>
+        <h1 className="h1 sm">我的</h1>
+      </div>
 
       <AccountCard />
 
       <section className="sec">
         <h2 className="label">外观</h2>
-        <div style={{ paddingTop: 8 }}>
+        <div className="palettes" role="radiogroup" aria-label="配色">
+          {PALETTES.map((p) => (
+            <button
+              key={p.value}
+              role="radio"
+              aria-checked={palette === p.value}
+              className={'palette' + (palette === p.value ? ' on' : '')}
+              onClick={() => choosePalette(p.value)}
+            >
+              <span className="swatch" style={{ background: p.bg }}>
+                <span style={{ background: p.accent }}>{palette === p.value && <ICheck size={14} sw={2.6} />}</span>
+              </span>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div style={{ paddingTop: 12 }}>
           <Seg
             label="外观"
             options={[
@@ -113,14 +136,6 @@ export default function Me() {
             e.target.value = ''
           }}
         />
-        {empty && !session && (
-          <button className="list-row" onClick={() => seedDemo().then(() => setMsg('示例数据已载入。'))}>
-            <span>
-              载入示例数据
-              <span className="sub block">一些课程、待办、四周的睡眠和几篇感想，用来看效果</span>
-            </span>
-          </button>
-        )}
         {msg && (
           <p className="hint" role="status" style={{ paddingTop: 8 }}>
             {msg}
@@ -165,10 +180,6 @@ export default function Me() {
             <span className="sub block">发一个安装说明页，iPhone、鸿蒙 / 安卓、电脑的装法都在里面</span>
           </span>
         </a>
-        <div className="list-row">
-          <span>朋友</span>
-          <span className="sub">以后开发</span>
-        </div>
       </section>
     </div>
   )
@@ -234,9 +245,7 @@ function AccountCard() {
   return (
     <section className="sec">
       <button className="me-card me-card-btn" onClick={() => setEditing(true)} aria-label="编辑个人资料">
-        <span className="avatar" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+        <Avatar p={{ ...profile, nickname: name }} size={56} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span className="me-name ellipsis">{name}</span>
           <span className="hint ellipsis">{profile?.username ? `@${profile.username} · ${email}` : email}</span>
@@ -256,9 +265,12 @@ function AccountCard() {
         {status}
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 8 }}>
-        <button className="btn sm ghost" disabled={sync.state === 'syncing'} onClick={() => syncNow()}>
-          立即同步
-        </button>
+        {/* 平时全自动同步；出错时会自己重试，这里给一个马上重试的按钮 */}
+        {sync.state === 'error' && (
+          <button className="btn sm ghost" onClick={() => syncNow()}>
+            马上重试
+          </button>
+        )}
         <ConfirmButton
           label="退出登录"
           confirmLabel={sync.pending > 0 ? `还有 ${sync.pending} 条没上传，仍要退出？` : '再点一次退出（会清空本机数据）'}

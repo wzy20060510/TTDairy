@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { IPlus } from '../components/Icons'
+import { MeButton } from '../components/MeLink'
 import { SleepBlock, TaskRow, sortTasks } from '../components/rows'
 import { useSheet } from '../components/sheets'
 import { TasksDB, useEvents, useNotes, useSleeps, useTasks } from '../db'
 import { durText, md, toMin, useNow, weekdayName, ymd } from '../lib/date'
 import { eventsOn } from '../lib/recur'
-import { seedDemo } from '../lib/seed'
 import { isEnter } from '../lib/keys'
 import { displayName, isBirthday, useProfile } from '../lib/profile'
 import { useSession } from '../lib/supabase'
@@ -28,7 +28,6 @@ export default function Today() {
   const [draft, setDraft] = useState('')
 
   const loading = !events || !tasks || !sleeps || !notes
-  const empty = !loading && events.length + tasks.length + sleeps.length + notes.length === 0
 
   const rows = useMemo(() => {
     if (!events) return []
@@ -68,24 +67,18 @@ export default function Today() {
   return (
     <div className="page">
       <header className="page-head">
-        <div>
-          <div className="eyebrow">{weekdayName(nowD)}</div>
-          <h1 className="h1">{md(nowD)}</h1>
-          {bday && <p className="bday">生日快乐{who ? `，${who}` : ''}</p>}
+        <div className="today-title">
+          <MeButton />
+          <div>
+            <div className="eyebrow">{weekdayName(nowD)}</div>
+            <h1 className="h1">{md(nowD)}</h1>
+            {bday && <p className="bday">生日快乐{who ? `，${who}` : ''}</p>}
+          </div>
         </div>
         <button className="fab" aria-label="新建" onClick={() => open({ kind: 'add', date: today })}>
           <IPlus size={20} sw={2} />
         </button>
       </header>
-
-      {empty && (
-        <div className="notice">
-          <p>这里还空着。可以先载入一些示例数据看看效果，之后在「我的」里一键清空。</p>
-          <button className="btn sm solid" onClick={() => seedDemo()}>
-            载入示例数据
-          </button>
-        </div>
-      )}
 
       <div className="today-cols">
         <section className="sec">

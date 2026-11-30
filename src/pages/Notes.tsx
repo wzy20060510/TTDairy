@@ -3,7 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IClose, IImage, ILeft, IPlus, ISearch } from '../components/Icons'
 import { newNote } from '../components/sheets'
 import { NotesDB, db, useNotes, type Note } from '../db'
-import { deleteImages, saveImage, useImageUrl } from '../lib/images'
+import { deleteImages, getImageBlob, saveImage, useImageUrl } from '../lib/images'
+import { useSession } from '../lib/supabase'
+import { ComposeSheet } from './Friends'
 import { hm, md, useMedia, weekdayName } from '../lib/date'
 import { isEnter } from '../lib/keys'
 import { go } from '../lib/nav'
@@ -138,6 +140,9 @@ function NoteEditor({ id, allTags, showBack }: { id: string; allTags: string[]; 
   const [d, setD] = useState<Note | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
   const [armed, setArmed] = useState(false)
+  const [share, setShare] = useState<{ text: string; images: Blob[] } | null>(null)
+  const [shared, setShared] = useState(false)
+  const { session } = useSession()
   const loaded = useRef(false)
   const removed = useRef(false)
   const dRef = useRef(d)
@@ -224,6 +229,20 @@ function NoteEditor({ id, allTags, showBack }: { id: string; allTags: string[]; 
             {md(when)} {weekdayName(when)} {hm(when)}
           </span>
         )}
+        <span className="grow" />
+        {session && !isBlank(d) && (
+          <button
+            className="btn sm ghost"
+            onClick={async () => {
+              const blobs = (await Promise.all(d.images.map((i) => getImageBlob(i)))).filter((b): b is Blob => !!b)
+              const text = [d.title.trim(), d.body.trim()].filter(Boolean).join('\n')
+              setShared(false)
+              setShare({ text, images: blobs })
+            }}
+          >
+            {shared ? '已发到时刻' : '发到时刻'}
+          </button>
+        )}
         <button
           className={'btn sm ' + (armed ? 'btn-danger armed' : 'ghost')}
           onClick={async () => {
@@ -286,6 +305,15 @@ function NoteEditor({ id, allTags, showBack }: { id: string; allTags: string[]; 
       </div>
       <p className="hint">自动保存。空白的草稿离开后会自动丢弃。</p>
       {viewing && <Lightbox id={viewing} onClose={() => setViewing(null)} />}
+      {share && (
+        <ComposeSheet
+          fromNote
+          initialText={share.text}
+          initialImages={share.images}
+          onClose={() => setShare(null)}
+          onDone={() => setShared(true)}
+        />
+      )}
     </div>
   )
 }

@@ -7,8 +7,11 @@ export const isNap = (s: Pick<Sleep, 'start'>) => {
   return h >= 10 && h < 19
 }
 
+/** 只要开始和结束时间就能统计（好友的作息也是这样） */
+export type SleepLike = Pick<Sleep, 'start' | 'end'>
+
 /** 一段睡眠记在醒来的那天 */
-export const sleepDay = (s: Sleep) => ymd(new Date(s.end ?? s.start))
+export const sleepDay = (s: SleepLike) => ymd(new Date(s.end ?? s.start))
 
 export interface DayStat {
   day: string
@@ -16,7 +19,7 @@ export interface DayStat {
   nap: number // ms
 }
 
-export function dayStats(sleeps: Sleep[], days: string[]): DayStat[] {
+export function dayStats(sleeps: SleepLike[], days: string[]): DayStat[] {
   const map = new Map<string, DayStat>(days.map((d) => [d, { day: d, night: 0, nap: 0 }]))
   for (const s of sleeps) {
     if (s.end == null) continue
@@ -41,7 +44,7 @@ function avgClock(times: number[]) {
   return fromMin((avg + pivot) % 1440)
 }
 
-export function summary(sleeps: Sleep[], days: string[]) {
+export function summary(sleeps: SleepLike[], days: string[]) {
   const set = new Set(days)
   const done = sleeps.filter((s) => s.end != null && set.has(sleepDay(s)))
   const nights = done.filter((s) => !isNap(s))

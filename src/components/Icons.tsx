@@ -101,3 +101,39 @@ export const ITrash = (p: P) => (
     <path d="M4.5 7h15M10 4h4M6.5 7l1 13h9l1-13" />
   </S>
 )
+export const IUsers = (p: P) => (
+  <S {...p}>
+    <circle cx="9" cy="8.5" r="3.5" />
+    <path d="M2.5 19.5c1.2-3 3.6-4.5 6.5-4.5s5.3 1.5 6.5 4.5" />
+    <path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M17.5 15.3c1.8.6 3.1 2 4 4.2" />
+  </S>
+)
+export const IHeart = ({ filled, ...p }: P & { filled?: boolean }) => (
+  <svg
+    width={p.size ?? 22}
+    height={p.size ?? 22}
+    viewBox="0 0 24 24"
+    fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    strokeWidth={p.sw ?? 1.8}
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" />
+  </svg>
+)
+export const IChat = (p: P) => (
+  <S {...p}>
+    <path d="M5 18.5V6.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5L5 18.5z" />
+  </S>
+)
+export const IDown = (p: P) => (
+  <S {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </S>
+)
+export const IBell = (p: P) => (
+  <S {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2zM10 20.5a2 2 0 0 0 4 0" />
+  </S>
+)

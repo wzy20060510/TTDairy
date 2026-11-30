@@ -6,7 +6,7 @@ import { currentSession, supabase } from './supabase'
 export const BUCKET = 'images'
 const path = (userId: string, id: string) => `${userId}/${id}`
 
-async function compress(file: File): Promise<Blob> {
+export async function compress(file: Blob): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file)
     const max = 1600
@@ -56,6 +56,16 @@ async function fetchRemote(id: string) {
   } finally {
     setTimeout(() => fetching.delete(id), 30000) // 失败的过一会儿可以再试
   }
+}
+
+/** 取一张感想图片的原图（本机没有就从云端下载），转发到时刻时用 */
+export async function getImageBlob(id: string): Promise<Blob | null> {
+  const rec = await db.images.get(id)
+  if (rec) return rec.blob
+  const s = currentSession()
+  if (!supabase || !s) return null
+  const { data } = await supabase.storage.from(BUCKET).download(path(s.user.id, id))
+  return data ?? null
 }
 
 export function useImageUrl(id: string) {

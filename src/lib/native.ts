@@ -12,17 +12,15 @@ const isDark = () => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-/** 状态栏跟着浅色 / 深色走：浅色白底黑字，深色黑底白字 */
-export function syncStatusBar() {
+/** 状态栏跟着配色走：背景用页面背景色，浅色时黑字，深色时白字 */
+export function syncStatusBar(bg?: string) {
   if (!isNative) return
   const dark = isDark()
   StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {})
-  StatusBar.setBackgroundColor({ color: dark ? '#0a0a0a' : '#ffffff' }).catch(() => {})
+  StatusBar.setBackgroundColor({ color: bg || (dark ? '#0a0a0a' : '#ffffff') }).catch(() => {})
 }
 
 export function initNative() {
   if (!isNative) return
-  syncStatusBar()
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncStatusBar)
   startReminders()
 }
