@@ -161,27 +161,68 @@ export default function Me() {
           <span>TTDairy</span>
           <span className="sub">{__APP_VERSION__} · {isNative ? '安装包' : '网页版'}</span>
         </div>
-        <a
-          className="list-row"
-          href={SHARE_URL}
-          target="_blank"
-          rel="noopener"
-          style={{ textDecoration: 'none' }}
-          onClick={(e) => {
-            // 手机浏览器支持系统分享就直接弹分享面板，否则打开说明页
-            if (navigator.share) {
-              e.preventDefault()
-              navigator.share({ title: 'TTDairy', text: '日程、待办、作息和感想记在一个地方，点开看怎么安装：', url: SHARE_URL }).catch(() => {})
-            }
-          }}
-        >
-          <span>
-            分享给朋友
-            <span className="sub block">发一个安装说明页，iPhone、鸿蒙 / 安卓、电脑的装法都在里面</span>
-          </span>
-        </a>
+        <ShareRow />
       </section>
     </div>
+  )
+}
+
+/** 复制文字到剪贴板；新接口不能用时（老系统、安装包的网页组件）退回老办法 */
+async function copyText(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    /* 换老办法再试 */
+  }
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'
+  document.body.appendChild(ta)
+  ta.select()
+  ta.setSelectionRange(0, text.length) // iPhone 要这句才选得中
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  ta.remove()
+  return ok
+}
+
+/** 分享给朋友：点了直接把安装说明页的链接复制到剪贴板 */
+function ShareRow() {
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
+  useEffect(() => {
+    if (copied !== 'ok') return
+    const t = setTimeout(() => setCopied(null), 4000)
+    return () => clearTimeout(t)
+  }, [copied])
+  return (
+    <>
+      <button className="list-row" onClick={async () => setCopied((await copyText(SHARE_URL)) ? 'ok' : 'fail')}>
+        <span>
+          分享给朋友
+          <span className="sub block" role="status">
+            {copied === 'ok'
+              ? '链接已复制，粘贴发给朋友就行'
+              : '复制安装说明页的链接，iPhone、鸿蒙 / 安卓、电脑的装法都在里面'}
+          </span>
+        </span>
+        {copied === 'ok' && <ICheck size={18} sw={2.2} />}
+      </button>
+      {copied === 'fail' && (
+        <p className="hint" style={{ paddingTop: 8, userSelect: 'text', WebkitUserSelect: 'text' }}>
+          没能自动复制，长按下面的链接手动复制：
+          <br />
+          <span style={{ color: 'var(--ink)', overflowWrap: 'anywhere' }}>{SHARE_URL}</span>
+        </p>
+      )}
+    </>
   )
 }
 
