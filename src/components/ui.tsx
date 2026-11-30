@@ -1,6 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+/* 有弹层开着时锁住后面的页面不让滚。用计数而不是“记住之前的值再还原”：
+ * 弹层套弹层（比如个人资料里再开裁剪头像）时，两个同时重新渲染会把“之前的值”记成 hidden，
+ * 全部关掉后页面就一直滚不动了。计数跟开关的顺序无关，最后一个关掉就解锁。 */
+let openSheets = 0
+function lockPage() {
+  openSheets++
+  document.body.style.overflow = 'hidden'
+}
+function unlockPage() {
+  openSheets = Math.max(0, openSheets - 1)
+  if (openSheets === 0) document.body.style.overflow = ''
+}
+
 /** 手机上是底部弹层，宽屏上是居中对话框 */
 export function Sheet({
   title,
@@ -20,13 +33,13 @@ export function Sheet({
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', k)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', k)
-      document.body.style.overflow = prev
-    }
+    return () => window.removeEventListener('keydown', k)
   }, [onClose])
+  // 锁页面滚动只在打开、关闭时各做一次，不跟着 onClose 变化反复锁/解
+  useEffect(() => {
+    lockPage()
+    return unlockPage
+  }, [])
 
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
