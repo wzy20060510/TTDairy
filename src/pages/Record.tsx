@@ -18,22 +18,15 @@ export default function Record({ sub }: { sub?: string }) {
   const tab: Tab = sub === 'tasks' || sub === 'sleep' ? sub : 'schedule'
   const { open, node } = useSheet()
 
-  const add = () => {
-    if (tab === 'schedule') open({ kind: 'event', props: {} })
-    else if (tab === 'tasks') open({ kind: 'task' })
-    else open({ kind: 'sleep' })
-  }
+  // 不管在哪个标签，＋ 都先问要记哪一种
+  const add = () => open({ kind: 'add', only: ['event', 'task', 'sleep'] })
 
   return (
     <div className="page tight">
       <header className="rec-head">
         <div className="page-head" style={{ alignItems: 'center' }}>
           <h1 className="h1 sm">记录</h1>
-          <button
-            className="fab"
-            aria-label={tab === 'schedule' ? '新建日程' : tab === 'tasks' ? '新建待办' : '补录睡眠'}
-            onClick={add}
-          >
+          <button className="fab" aria-label="新建记录" onClick={add}>
             <IPlus size={20} sw={2} />
           </button>
         </div>

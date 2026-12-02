@@ -11,7 +11,23 @@ function lockPage() {
 }
 function unlockPage() {
   openSheets = Math.max(0, openSheets - 1)
-  if (openSheets === 0) document.body.style.overflow = ''
+  if (openSheets === 0) {
+    document.body.style.overflow = ''
+    sheetsClosed.dispatchEvent(new Event('closed'))
+  }
+}
+
+/** 有没有弹层开着（自动更新时避开：免得正在写的东西被刷新掉） */
+export const anySheetOpen = () => openSheets > 0
+/** 最后一个弹层关掉时发出 */
+export const sheetsClosed = new EventTarget()
+
+/** 自己画弹层时用：打开期间锁住后面的页面 */
+export function usePageLock() {
+  useEffect(() => {
+    lockPage()
+    return unlockPage
+  }, [])
 }
 
 /** 手机上是底部弹层，宽屏上是居中对话框 */

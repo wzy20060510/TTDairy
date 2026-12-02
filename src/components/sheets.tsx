@@ -301,7 +301,7 @@ export type SheetState =
   | { kind: 'event'; props: Omit<EventSheetProps, 'onClose'> }
   | { kind: 'task'; task?: Task }
   | { kind: 'sleep'; sleep?: Sleep; defaults?: { start: number; end: number | null } }
-  | { kind: 'add'; date?: string }
+  | { kind: 'add'; date?: string; only?: AddKind[] }
   | null
 
 export function useSheet() {
@@ -315,6 +315,7 @@ export function useSheet() {
     const date = s.date
     node = (
       <AddMenu
+        only={s.only}
         onClose={close}
         onPick={(k) => {
           if (k === 'event') setS({ kind: 'event', props: { defaults: { date } } })
@@ -335,13 +336,15 @@ export function useSheet() {
 
 export type AddKind = 'event' | 'task' | 'sleep' | 'note'
 
-export function AddMenu({ onPick, onClose }: { onPick: (k: AddKind) => void; onClose: () => void }) {
-  const items: { k: AddKind; label: string; sub: string; icon: ReactNode }[] = [
+export function AddMenu({ onPick, onClose, only }: { onPick: (k: AddKind) => void; onClose: () => void; only?: AddKind[] }) {
+  // 记录页（only 有值）里叫“任务”，和那边的标签一致
+  const all: { k: AddKind; label: string; sub: string; icon: ReactNode }[] = [
     { k: 'event', label: '日程', sub: '有具体时间段的安排', icon: <ICalendar size={20} /> },
-    { k: 'task', label: '待办', sub: '要完成的事，可以设截止日期', icon: <ICheck size={20} /> },
+    { k: 'task', label: only ? '任务' : '待办', sub: '要完成的事，可以设截止日期', icon: <ICheck size={20} /> },
     { k: 'sleep', label: '补录睡眠', sub: '忘了按睡觉 / 起床时用', icon: <IMoon size={20} /> },
     { k: 'note', label: '感想', sub: '写一篇日记', icon: <IPen size={20} /> },
   ]
+  const items = only ? all.filter((it) => only.includes(it.k)) : all
   return (
     <Sheet title="新建" onClose={onClose}>
       <div className="menu-list">

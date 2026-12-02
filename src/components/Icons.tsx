@@ -137,3 +137,14 @@ export const IBell = (p: P) => (
     <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2zM10 20.5a2 2 0 0 0 4 0" />
   </S>
 )
+export const IFocus = (p: P) => (
+  <S {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <circle cx="12" cy="12" r="3.5" />
+  </S>
+)
+export const ICup = (p: P) => (
+  <S {...p}>
+    <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2.5M12 3.5v2.5" />
+  </S>
+)

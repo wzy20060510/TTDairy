@@ -1,14 +1,18 @@
 import { displayName, useProfile } from '../lib/profile'
 import { cloudEnabled, useSession } from '../lib/supabase'
 import { useSync } from '../lib/sync'
+import { hasNewVersion, hasUnread, useUpdates } from '../lib/updates'
 import { Avatar } from './Avatar'
 import { IUser } from './Icons'
 
-/** 有问题要看一眼“我的”时（同步出错、还没设用户名），头像上出红点 */
+/** 有事要看一眼“我的”时（有新版本或没看的更新公告、同步出错、还没设用户名），头像上出红点 */
 function useMeAlert() {
   const { session } = useSession()
   const { profile } = useProfile()
   const sync = useSync()
+  const upd = useUpdates()
+  if (hasNewVersion(upd)) return '有新版本'
+  if (hasUnread(upd)) return '有新的更新公告'
   if (!session) return null
   if (sync.state === 'error') return '同步出错'
   if (profile && !profile.username) return '还没设置用户名'

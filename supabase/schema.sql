@@ -495,3 +495,53 @@ drop policy if exists "ttd friends moments" on storage.objects;
 create policy "ttd friends moments" on storage.objects
   for select to authenticated
   using (bucket_id = 'moments' and public.is_friend_folder((storage.foldername(name))[1]));
+
+-- ============ 0.3.0：专注、碎碎念 ============
+-- 两张表都只有自己能读写（不给好友看），规则和上面四张表一样
+create table if not exists public.focuses (
+  id          uuid primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  start_at    bigint not null,
+  end_at      bigint,
+  created_at  bigint not null,
+  updated_at  bigint not null,
+  deleted     boolean not null default false,
+  synced_at   timestamptz not null default now()
+);
+
+-- source：insomnia 失眠碎碎念 / distract 分心碎碎念；task_id：转成待办后对应的待办
+create table if not exists public.mutters (
+  id          uuid primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  text        text not null default '',
+  urgent      boolean not null default false,
+  important   boolean not null default false,
+  source      text not null default 'distract',
+  done        boolean not null default false,
+  done_at     bigint,
+  task_id     uuid,
+  created_at  bigint not null,
+  updated_at  bigint not null,
+  deleted     boolean not null default false,
+  synced_at   timestamptz not null default now()
+);
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['focuses', 'mutters'] loop
+    execute format('create index if not exists %I on public.%I (user_id, synced_at, id)', t || '_sync_idx', t);
+
+    execute format('drop trigger if exists ttd_guard on public.%I', t);
+    execute format('create trigger ttd_guard before insert or update on public.%I for each row execute function public.ttd_guard()', t);
+
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "own rows" on public.%I', t);
+    execute format('create policy "own rows" on public.%I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
+
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+  end loop;
+end;
+$$;

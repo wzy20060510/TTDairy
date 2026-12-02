@@ -3,7 +3,8 @@ import { IPlus } from '../components/Icons'
 import { MeButton } from '../components/MeLink'
 import { SleepBlock, TaskRow, sortTasks } from '../components/rows'
 import { useSheet } from '../components/sheets'
-import { TasksDB, useEvents, useNotes, useSleeps, useTasks } from '../db'
+import { TasksDB, useEvents, useFocuses, useNotes, useSleeps, useTasks, type MutterSource } from '../db'
+import { MutterSheet } from '../components/mutter'
 import { durText, md, toMin, useNow, weekdayName, ymd } from '../lib/date'
 import { eventsOn } from '../lib/recur'
 import { isEnter } from '../lib/keys'
@@ -20,6 +21,8 @@ export default function Today() {
   const tasks = useTasks()
   const sleeps = useSleeps()
   const notes = useNotes()
+  const focuses = useFocuses()
+  const [mutter, setMutter] = useState<MutterSource | null>(null)
   const { open, node } = useSheet()
   const { profile } = useProfile()
   const { session } = useSession()
@@ -144,10 +147,13 @@ export default function Today() {
             now={now}
             onEdit={(s) => open({ kind: 'sleep', sleep: s })}
             onBackfill={(d) => open({ kind: 'sleep', defaults: d })}
+            focuses={focuses ?? []}
+            onMutter={setMutter}
           />
         </div>
       </div>
       {node}
+      {mutter && <MutterSheet source={mutter} onClose={() => setMutter(null)} />}
     </div>
   )
 }

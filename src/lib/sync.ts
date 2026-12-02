@@ -77,6 +77,52 @@ const MAP: Record<TableName, { toRow: (x: any) => object; fromRow: (r: Row) => o
     toRow: (n) => ({ ...baseToRow(n), title: n.title, body: n.body, tags: n.tags ?? [], images: n.images ?? [], date: n.date }),
     fromRow: (r) => ({ ...rowToBase(r), title: r.title, body: r.body, tags: r.tags ?? [], images: r.images ?? [], date: Number(r.date) }),
   },
+  focuses: {
+    toRow: (f) => ({ ...baseToRow(f), start_at: f.start, end_at: f.end }),
+    fromRow: (r) => ({ ...rowToBase(r), start: Number(r.start_at), end: r.end_at == null ? null : Number(r.end_at) }),
+  },
+  mutters: {
+    toRow: (m) => ({
+      ...baseToRow(m),
+      text: m.text,
+      urgent: m.urgent,
+      important: m.important,
+      source: m.source,
+      done: m.done,
+      done_at: m.doneAt,
+      task_id: m.taskId,
+    }),
+    fromRow: (r) => ({
+      ...rowToBase(r),
+      text: r.text,
+      urgent: !!r.urgent,
+      important: !!r.important,
+      source: r.source,
+      done: !!r.done,
+      doneAt: r.done_at == null ? null : Number(r.done_at),
+      taskId: r.task_id ?? null,
+    }),
+  },
+}
+
+/** 0.3.0 新加的表：云端还没建好（没跑 SQL）时先跳过，不让整个同步失败 */
+const NEW_TABLES: TableName[] = ['focuses', 'mutters']
+const missingTable = (e: unknown) => {
+  const x = e as { code?: string; message?: string }
+  return x?.code === 'PGRST205' || x?.code === '42P01' || /could not find the table|does not exist/i.test(x?.message ?? '')
+}
+async function each(fn: (t: TableName) => Promise<void>) {
+  for (const t of TABLES) {
+    try {
+      await fn(t)
+    } catch (e) {
+      if (NEW_TABLES.includes(t) && missingTable(e)) {
+        console.warn(`云端还没有 ${t} 表，先跳过（在 Supabase 运行 schema.sql 的 0.3.0 段）`)
+        continue
+      }
+      throw e
+    }
+  }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -245,8 +291,8 @@ export async function syncNow(): Promise<void> {
   running = (async () => {
     set({ state: 'syncing', error: null })
     try {
-      for (const t of TABLES) await pull(t, userId)
-      for (const t of TABLES) await push(t)
+      await each((t) => pull(t, userId))
+      await each((t) => push(t))
       await uploadPendingImages(userId)
       set({ state: 'idle', lastAt: Date.now() })
       failures = 0

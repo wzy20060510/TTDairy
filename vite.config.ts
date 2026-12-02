@@ -1,9 +1,44 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
+import { NATIVE_REQUIRED, RELEASES, SITE, type UpdateInfo } from './src/lib/changelog'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+/** 生成网站上的 updates.json：App 靠它知道有没有新版本、看公告、下热更新包 */
+function updatesJson(): Plugin {
+  const make = () => {
+    // jsDelivr 从仓库的某次提交里取安装包，国内比 GitHub Pages 快很多（实测 200–350 KB/s 对 16 KB/s）
+    const sha = process.env.GITHUB_SHA
+    const repo = 'wzy20060510/TTDairy'
+    const apk = [
+      ...(sha
+        ? [
+            `https://testingcf.jsdelivr.net/gh/${repo}@${sha}/downloads/TTDairy.apk`,
+            `https://gcore.jsdelivr.net/gh/${repo}@${sha}/downloads/TTDairy.apk`,
+          ]
+        : []),
+      SITE + 'download/TTDairy.apk',
+    ]
+    const info: UpdateInfo = { version: pkg.version, native: NATIVE_REQUIRED, bundle: 'bundle.zip', apk, releases: RELEASES }
+    return JSON.stringify(info, null, 2) + '\n'
+  }
+  return {
+    name: 'ttd-updates-json',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'updates.json', source: make() })
+    },
+    // 开发模式下也能读到，方便测试
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.startsWith('/updates.json')) return next()
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(make())
+      })
+    },
+  }
+}
 
 export default defineConfig({
   // 相对路径，方便以后放到 GitHub Pages 的子目录
@@ -12,8 +47,10 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    updatesJson(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 新版本先在后台下好，不自动刷新页面；由 src/lib/updates.ts 挑合适的时机换上
+      registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'TTDairy',
@@ -36,7 +73,7 @@ export default defineConfig({
         // 只缓存拉丁字符的字体，中文用系统字体
         globIgnores: ['**/*cyrillic*', '**/*greek*', '**/*vietnamese*'],
         // 分享页和安装包下载不能被离线缓存“兜底”成首页
-        navigateFallbackDenylist: [/\/share\//, /\/download\//],
+        navigateFallbackDenylist: [/\/share\//, /\/download\//, /updates\.json$/, /bundle\.zip$/],
       },
     }),
   ],

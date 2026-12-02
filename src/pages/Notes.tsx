@@ -9,10 +9,17 @@ import { ComposeSheet } from './Friends'
 import { hm, md, useMedia, weekdayName } from '../lib/date'
 import { isEnter } from '../lib/keys'
 import { go } from '../lib/nav'
+import { NotesTitle } from '../components/NotesTitle'
+import Mutters from './Mutters'
 
 const isBlank = (n: Pick<Note, 'title' | 'body' | 'images'>) => !n.title.trim() && !n.body.trim() && n.images.length === 0
 
 export default function Notes({ id }: { id?: string }) {
+  if (id === 'mutters') return <Mutters />
+  return <NotesPage id={id} />
+}
+
+function NotesPage({ id }: { id?: string }) {
   const wide = useMedia('(min-width: 900px)')
   const notes = useNotes()
   const [q, setQ] = useState('')
@@ -55,7 +62,7 @@ export default function Notes({ id }: { id?: string }) {
   const listEl = (
     <div className="page tight notes-list">
       <header className="page-head" style={{ alignItems: 'center' }}>
-        <h1 className="h1 sm">感想</h1>
+        <NotesTitle active="notes" />
         <button className="fab" aria-label="写一篇感想" onClick={() => newNote()}>
           <IPlus size={20} sw={2} />
         </button>

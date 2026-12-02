@@ -6,6 +6,7 @@ import Today from './pages/Today'
 import Record from './pages/Record'
 import Notes from './pages/Notes'
 import Me from './pages/Me'
+import Updates from './pages/Updates'
 import Friends from './pages/Friends'
 import { badgeCount, useSocial } from './lib/social'
 
@@ -39,7 +40,7 @@ export default function App() {
   if (top === 'record') page = <Record sub={sub} />
   else if (top === 'notes') page = <Notes id={sub} />
   else if (top === 'friends') page = <Friends sub={sub} arg={arg} />
-  else if (top === 'me') page = <Me />
+  else if (top === 'me') page = sub === 'updates' ? <Updates /> : <Me />
   else page = <Today />
 
   // “我的”不在底栏里（入口是今天页左上角的头像），在“我的”时底栏不高亮

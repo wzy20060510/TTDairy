@@ -10,6 +10,7 @@ import { isNative } from '../lib/native'
 import { choosePalette, displayName, useProfile } from '../lib/profile'
 import { getScheduledCount, rescheduleReminders, testNotification } from '../lib/reminders'
 import { signOutAndClear, syncNow, useSync } from '../lib/sync'
+import { hasNewVersion, hasUnread, useUpdates } from '../lib/updates'
 import { getPalette, onPaletteChange, PALETTES, setTheme, getTheme, type Palette, type ThemePref } from '../lib/theme'
 
 const SHARE_URL = 'https://wzy20060510.github.io/TTDairy/share/'
@@ -157,6 +158,7 @@ export default function Me() {
 
       <section className="sec">
         <h2 className="label">关于</h2>
+        <UpdatesRow />
         <div className="list-row">
           <span>TTDairy</span>
           <span className="sub">{__APP_VERSION__} · {isNative ? '安装包' : '网页版'}</span>
@@ -164,6 +166,27 @@ export default function Me() {
         <ShareRow />
       </section>
     </div>
+  )
+}
+
+/** 「更新公告」入口：有新版本或没看的公告时带红点 */
+function UpdatesRow() {
+  const upd = useUpdates()
+  const fresh = hasNewVersion(upd)
+  const unread = hasUnread(upd)
+  let sub = '每个版本改了什么'
+  if (upd.status === 'needApk') sub = `新版本 ${upd.remote?.version} 需要下载新安装包`
+  else if (upd.status === 'ready') sub = `新版本 ${upd.remote?.version} 已下载好，下次打开时自动换上`
+  else if (fresh) sub = `发现新版本 ${upd.remote?.version}，正在后台下载`
+  else if (unread) sub = '有新的公告'
+  return (
+    <a className="list-row" href="#/me/updates" style={{ textDecoration: 'none', color: 'inherit' }}>
+      <span>
+        更新公告
+        {(fresh || unread) && <span className="dot inline" aria-label="有新内容" />}
+        <span className="sub block">{sub}</span>
+      </span>
+    </a>
   )
 }
 

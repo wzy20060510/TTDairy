@@ -1,7 +1,13 @@
-import { SleepsDB, TasksDB, type Sleep, type Task } from '../db'
+import { FocusesDB, SleepsDB, TasksDB, type Focus, type MutterSource, type Sleep, type Task } from '../db'
 import { dayDiff, durShort, durText, hm, md, relDue, ymd } from '../lib/date'
 import { isNap } from '../lib/sleep'
-import { ICheck, IMoon, ISun } from './Icons'
+import { IChat, ICheck, ICup, IFocus, IMoon, ISun } from './Icons'
+
+/** 结束专注；不到一分钟当成误触，直接撤销 */
+function endFocus(f: Focus) {
+  if (Date.now() - f.start < 60000) return FocusesDB.remove(f.id)
+  return FocusesDB.update(f.id, { end: Date.now() })
+}
 
 export function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: () => void }) {
   const d = task.due ? dayDiff(task.due, today) : null
@@ -36,17 +42,39 @@ export function sortTasks(a: Task, b: Task) {
   return a.createdAt - b.createdAt
 }
 
-/** 起床 / 睡觉 大按钮，今天页和作息页共用 */
+/** 今天专注了多久（跨零点的那段只算今天的部分；还在专注的算到现在） */
+export function focusToday(focuses: Focus[], now: number) {
+  const d0 = new Date(now)
+  d0.setHours(0, 0, 0, 0)
+  const from = d0.getTime()
+  return focuses.reduce((sum, f) => {
+    const a = Math.max(f.start, from)
+    const b = Math.min(f.end ?? now, now)
+    return b > a ? sum + b - a : sum
+  }, 0)
+}
+
+/**
+ * 首页最下面的大按钮。
+ * - 平时：[专注] [睡觉]
+ * - 睡觉中：[失眠碎碎念] [起床]
+ * - 专注中：[休息] [分心碎碎念]
+ * 作息页只用睡觉 / 起床（不传 focuses）。
+ */
 export function SleepBlock({
   sleeps,
   now,
   onEdit,
   onBackfill,
+  focuses,
+  onMutter,
 }: {
   sleeps: Sleep[]
   now: number
   onEdit: (s: Sleep) => void
   onBackfill: (d: { start: number; end: number }) => void
+  focuses?: Focus[]
+  onMutter?: (src: MutterSource) => void
 }) {
   const open = sleeps.filter((s) => s.end == null).sort((a, b) => b.start - a.start)[0]
   const done = sleeps.filter((s) => s.end != null).sort((a, b) => b.end! - a.end!)
@@ -71,34 +99,103 @@ export function SleepBlock({
   // 睡了超过 16 小时：多半是忘了按“起床”
   const forgotWake = open && now - open.start > 16 * 3600000
 
-  const press = () => {
-    if (!open) SleepsDB.add({ start: Date.now(), end: null })
+  const focus = focuses?.filter((f) => f.end == null).sort((a, b) => b.start - a.start)[0]
+  const withFocus = !!focuses
+
+  const press = async () => {
+    if (!open) {
+      // 睡觉时顺手结束还在进行的专注
+      if (focus) await endFocus(focus)
+      SleepsDB.add({ start: Date.now(), end: null })
+    }
     // 不到一分钟就按“起床”，当成误触，直接撤销
     else if (now - open.start < 60000) SleepsDB.remove(open.id)
     else SleepsDB.update(open.id, { end: Date.now() })
   }
+  const pressFocus = () => {
+    if (!focus) FocusesDB.add({ start: Date.now(), end: null })
+    else endFocus(focus)
+  }
+  const focusMs = focuses ? focusToday(focuses, now) : 0
+
+  const sleepBtn = (
+    <button className={'pill' + (open ? ' asleep' : '')} onClick={press}>
+      <span className="pill-main">
+        {open ? <ISun size={20} /> : <IMoon size={20} />}
+        {open ? '起床' : '睡觉'}
+      </span>
+      <span className="pill-meta">
+        {open
+          ? now - open.start < 60000
+            ? withFocus
+              ? '误触？再按撤销'
+              : '误触？现在按会撤销'
+            : `已睡 ${durShort(now - open.start)}`
+          : lastEnd
+            ? `已清醒 ${durShort(now - lastEnd.end!)}`
+            : ''}
+      </span>
+    </button>
+  )
+
+  let buttons
+  if (!withFocus) buttons = sleepBtn
+  else if (open)
+    buttons = (
+      <div className="pill-row">
+        <button className="pill ghost" onClick={() => onMutter?.('insomnia')}>
+          <span className="pill-main">
+            <IChat size={20} />
+            失眠碎碎念
+          </span>
+        </button>
+        {sleepBtn}
+      </div>
+    )
+  else if (focus)
+    buttons = (
+      <div className="pill-row">
+        <button className="pill asleep" onClick={pressFocus}>
+          <span className="pill-main">
+            <ICup size={20} />
+            休息
+          </span>
+          <span className="pill-meta">
+            {now - focus.start < 60000 ? '误触？再按撤销' : `已专注 ${durShort(now - focus.start)}`}
+          </span>
+        </button>
+        <button className="pill ghost" onClick={() => onMutter?.('distract')}>
+          <span className="pill-main">
+            <IChat size={20} />
+            分心碎碎念
+          </span>
+        </button>
+      </div>
+    )
+  else
+    buttons = (
+      <div className="pill-row">
+        <button className="pill" onClick={pressFocus}>
+          <span className="pill-main">
+            <IFocus size={20} />
+            专注
+          </span>
+        </button>
+        {sleepBtn}
+      </div>
+    )
 
   return (
     <section className="sleep-sec">
       <div className="sec-head">
-        <h2 className="label">作息</h2>
+        {withFocus ? (
+          <span className="sec-meta">{focusMs >= 60000 ? `今天专注 ${durText(focusMs)}` : ''}</span>
+        ) : (
+          <h2 className="label">作息</h2>
+        )}
         <span className="sec-meta">{sub}</span>
       </div>
-      <button className={'pill' + (open ? ' asleep' : '')} onClick={press}>
-        <span className="pill-main">
-          {open ? <ISun size={20} /> : <IMoon size={20} />}
-          {open ? '起床' : '睡觉'}
-        </span>
-        <span className="pill-meta">
-          {open
-            ? now - open.start < 60000
-              ? '误触？现在按会撤销'
-              : `已睡 ${durShort(now - open.start)}`
-            : lastEnd
-              ? `已清醒 ${durShort(now - lastEnd.end!)}`
-              : ''}
-        </span>
-      </button>
+      {buttons}
       {forgotSleep && (
         <button
           className="text-btn"

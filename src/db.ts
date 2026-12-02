@@ -49,6 +49,26 @@ export interface Note extends Base {
   date: number
 }
 
+/** 专注：点「专注」开始，点「休息」结束 */
+export interface Focus extends Base {
+  start: number
+  end: number | null // null = 还在专注
+}
+
+/** 碎碎念从哪来：睡不着时 / 专注时分心 */
+export type MutterSource = 'insomnia' | 'distract'
+
+/** 碎碎念：只能从首页的「失眠碎碎念」「分心碎碎念」弹窗里存进来 */
+export interface Mutter extends Base {
+  text: string
+  urgent: boolean
+  important: boolean
+  source: MutterSource
+  done: boolean // 已处理（勾掉或转成待办）
+  doneAt: number | null
+  taskId: string | null // 转成待办时，对应的待办 id
+}
+
 export interface ImageRec {
   id: string
   blob: Blob
@@ -56,14 +76,16 @@ export interface ImageRec {
   uploaded?: 0 | 1
 }
 
-export type TableName = 'events' | 'tasks' | 'sleeps' | 'notes'
-export const TABLES: TableName[] = ['events', 'tasks', 'sleeps', 'notes']
+export type TableName = 'events' | 'tasks' | 'sleeps' | 'notes' | 'focuses' | 'mutters'
+export const TABLES: TableName[] = ['events', 'tasks', 'sleeps', 'notes', 'focuses', 'mutters']
 
 class TTDB extends Dexie {
   events!: Table<EventItem, string>
   tasks!: Table<Task, string>
   sleeps!: Table<Sleep, string>
   notes!: Table<Note, string>
+  focuses!: Table<Focus, string>
+  mutters!: Table<Mutter, string>
   images!: Table<ImageRec, string>
 
   constructor() {
@@ -88,6 +110,11 @@ class TTDB extends Dexie {
         for (const t of TABLES) await tx.table(t).toCollection().modify({ dirty: 1 })
         await tx.table('images').toCollection().modify({ uploaded: 0 })
       })
+    // v3（0.3.0）：专注、碎碎念
+    this.version(3).stores({
+      focuses: 'id, start, updatedAt, dirty',
+      mutters: 'id, createdAt, updatedAt, dirty',
+    })
   }
 }
 
@@ -138,6 +165,8 @@ export const EventsDB = crud(db.events)
 export const TasksDB = crud(db.tasks)
 export const SleepsDB = crud(db.sleeps)
 export const NotesDB = crud(db.notes)
+export const FocusesDB = crud(db.focuses)
+export const MuttersDB = crud(db.mutters)
 
 const alive = <T extends Base>(xs: T[] | undefined) => (xs ? xs.filter((x) => !x.deleted) : undefined)
 
@@ -146,6 +175,8 @@ export const useEvents = () => alive(useLiveQuery(() => db.events.toArray(), [])
 export const useTasks = () => alive(useLiveQuery(() => db.tasks.toArray(), []))
 export const useSleeps = () => alive(useLiveQuery(() => db.sleeps.toArray(), []))
 export const useNotes = () => alive(useLiveQuery(() => db.notes.toArray(), []))
+export const useFocuses = () => alive(useLiveQuery(() => db.focuses.toArray(), []))
+export const useMutters = () => alive(useLiveQuery(() => db.mutters.toArray(), []))
 
 /** 本地还有多少条（不含已删除） */
 export async function countLocal() {
@@ -181,6 +212,8 @@ export async function exportAll() {
     tasks: await db.tasks.toArray(),
     sleeps: await db.sleeps.toArray(),
     notes: await db.notes.toArray(),
+    focuses: await db.focuses.toArray(),
+    mutters: await db.mutters.toArray(),
     images: await Promise.all(images.map(async (i) => ({ id: i.id, createdAt: i.createdAt, data: await blobToDataUrl(i.blob) }))),
   }
 }
@@ -196,16 +229,26 @@ export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
     })),
   )
   const mark = <T extends Base>(xs: T[] | undefined) => (xs ?? []).map((x) => ({ ...x, dirty: 1 as const }))
-  await db.transaction('rw', [db.events, db.tasks, db.sleeps, db.notes, db.images], async () => {
+  await db.transaction('rw', [db.events, db.tasks, db.sleeps, db.notes, db.focuses, db.mutters, db.images], async () => {
     await db.events.bulkPut(mark(data.events))
     await db.tasks.bulkPut(mark(data.tasks))
     await db.sleeps.bulkPut(mark(data.sleeps))
     await db.notes.bulkPut(mark(data.notes))
+    await db.focuses.bulkPut(mark(data.focuses))
+    await db.mutters.bulkPut(mark(data.mutters))
     await db.images.bulkPut(images)
   })
   notifyChange()
 }
 
 export async function clearAll() {
-  await Promise.all([db.events.clear(), db.tasks.clear(), db.sleeps.clear(), db.notes.clear(), db.images.clear()])
+  await Promise.all([
+    db.events.clear(),
+    db.tasks.clear(),
+    db.sleeps.clear(),
+    db.notes.clear(),
+    db.focuses.clear(),
+    db.mutters.clear(),
+    db.images.clear(),
+  ])
 }

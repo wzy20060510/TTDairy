@@ -15,6 +15,13 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_ttd",
       "iconColor": "#111111"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "appReadyTimeout": 10000,
+      "resetWhenUpdate": true,
+      "autoDeletePrevious": true
     }
   }
 }

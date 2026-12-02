@@ -1,21 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import '@fontsource-variable/inter'
 import './styles.css'
 import { initTheme } from './lib/theme'
 import { startSync } from './lib/sync'
-import { initNative, isNative } from './lib/native'
+import { initNative } from './lib/native'
 import { startProfile } from './lib/profile'
 import { startSocial } from './lib/social'
+import { startUpdates } from './lib/updates'
 import App from './App'
 
 initTheme()
-if (!isNative) registerSW({ immediate: true })
 startSync()
 startProfile()
 startSocial()
 initNative()
+void startUpdates()
 
 // 不允许双指缩放：iOS 会忽略 viewport 里的 user-scalable=no，只能在手势上拦
 const stop = (e: Event) => e.preventDefault()

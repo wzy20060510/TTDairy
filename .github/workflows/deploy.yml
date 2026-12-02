@@ -26,6 +26,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 安装包的热更新包：网页文件打成 zip（不含 Service Worker、分享页和用不到的西里尔 / 希腊 / 越南文字体）
+      - name: 打热更新包
+        run: |
+          cd dist
+          zip -qr ../bundle.zip . -x 'share/*' 'sw.js' 'workbox-*.js' '*cyrillic*' '*greek*' '*vietnamese*'
+          cd ..
+          mv bundle.zip dist/bundle.zip
+          ls -l dist/bundle.zip dist/updates.json
       # 安装包放在仓库的 downloads/ 里，发布时才复制进网站（不放 public/，免得被打进下一个安装包）
       - name: 放入安装包下载
         run: |
