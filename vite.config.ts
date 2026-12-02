@@ -49,8 +49,9 @@ export default defineConfig({
     react(),
     updatesJson(),
     VitePWA({
-      // 新版本先在后台下好，不自动刷新页面；由 src/lib/updates.ts 挑合适的时机换上
-      registerType: 'prompt',
+      // 新的 Service Worker 下好后自己接管（0.2.2 及以前的页面只认这种方式，见 devlog P31）；
+      // 页面什么时候刷新由 src/lib/updates.ts 的 onNeedReload 决定，不会正写着东西就被刷掉
+      registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'TTDairy',

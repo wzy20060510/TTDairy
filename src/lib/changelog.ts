@@ -21,6 +21,11 @@ export const NATIVE_REQUIRED = '0.3.0'
 
 export const RELEASES: Release[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-02',
+    items: ['修复网页版和 iPhone 桌面版一直停在旧版本、换不上新版的问题。现在打开后会自动换到最新版。'],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-01',
     items: [

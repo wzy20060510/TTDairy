@@ -7,7 +7,7 @@ import { isNative } from './native'
 
 /* ======================================================================
  * 更新
- * - 网页版：Service Worker 在后台下好新版本，等页面切到后台（或下次打开）时刷新换上
+ * - 网页版：新的 Service Worker 在后台下好后自己接管，页面等切到后台（或刚打开时）再刷新换上
  * - 安装包：读网站上的 updates.json，有新版本就下载网页包（热更新），切到后台 / 下次打开生效；
  *   如果新版本要求更新的安装包（改了原生部分），就提示下载新安装包
  * - 新版本启动后 10 秒内没报“正常”，插件自动退回上一个版本
@@ -153,30 +153,31 @@ export async function applyNow() {
   if (st.status !== 'ready') return
   if (isNative) {
     if (readyBundle) await CapacitorUpdater.set({ id: readyBundle })
-  } else await updateSW?.(true)
+  } else reloadPage()
 }
 
 /* ---------------- 网页版 ---------------- */
 
-let updateSW: ((reload?: boolean) => Promise<void>) | null = null
 let swReg: ServiceWorkerRegistration | undefined
 const startedAt = Date.now()
+const reloadPage = () => window.location.reload()
 
 function startWeb() {
-  updateSW = registerSW({
+  registerSW({
     immediate: true,
-    onNeedRefresh() {
+    // 新版本的 Service Worker 已经接管：页面里跑的还是旧代码，刷新一下就是新版
+    onNeedReload() {
       set({ status: 'ready', error: null })
-      // 刚打开几秒就发现有下好的新版本：多半是上次没来得及换，直接换上
-      if (Date.now() - startedAt < 5000 && !anySheetOpen()) void updateSW?.(true)
+      // 刚打开几秒：用户还没开始用，直接刷新
+      if (Date.now() - startedAt < 5000 && !anySheetOpen()) reloadPage()
     },
     onRegisteredSW(_url, reg) {
       swReg = reg
     },
   })
-  // 切到后台时换上（没有弹层开着才换，免得正在写的东西被刷新掉）
+  // 切到后台时刷新（没有弹层开着才刷，免得正在写的东西丢了）
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && st.status === 'ready' && !anySheetOpen()) void updateSW?.(true)
+    if (document.visibilityState === 'hidden' && st.status === 'ready' && !anySheetOpen()) reloadPage()
   })
 }
 
